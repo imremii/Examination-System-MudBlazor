@@ -1,0 +1,24 @@
+﻿@page "/"
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Nav
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            if (user.IsInRole("Instructor"))
+                Nav.NavigateTo("/inst/home");
+            else
+                Nav.NavigateTo("/student/home");
+        }
+        else
+        {
+            Nav.NavigateTo("/Account/Login");
+        }
+    }
+}

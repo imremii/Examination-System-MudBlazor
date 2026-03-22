@@ -1,0 +1,89 @@
+﻿@page "/inst/Courses/edit"
+@using ExaminationSystem.Models
+@using MudBlazor
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+@attribute [Authorize(Roles = "Instructor")]
+
+<PageTitle>Edit Course</PageTitle>
+
+<MudPaper Class="pa-4">
+
+    @if (Course is null)
+    {
+        <MudText><em>Loading...</em></MudText>
+    }
+    else
+    {
+        <EditForm Model="Course" OnValidSubmit="UpdateCourse">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <input type="hidden" @bind="Course.Crs_Id" />
+
+            <MudTextField Label="Name" @bind-Value="Course.Crs_Name" Class="mb-3" />
+
+            <MudTextField Label="Description" @bind-Value="Course.Crs_Description" Class="mb-3" />
+
+            <MudSelect T="Guid?" Label="Exam" Value="Course.ExamId" ValueChanged="@(v => Course.ExamId = v)" Class="mb-3">
+                <MudSelectItem T="Guid?" Value="null">-- Select Exam --</MudSelectItem>
+                @foreach (var exam in Exams)
+                {
+                    <MudSelectItem T="Guid?" Value="@exam.Ex_Id">
+                        @exam.Title
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudSelect T="Guid" @bind-Value="Course.InstructorId" Label="Instructor" Class="mb-3">
+                @foreach (var instructor in Instructors)
+                {
+                    <MudSelectItem T="Guid" Value="@instructor.Ins_Id">
+                        @instructor.Ins_Name
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudButton Color="Color.Primary" ButtonType="ButtonType.Submit">
+                <MudIcon Icon="@Icons.Material.Filled.Save" /> Save
+            </MudButton>
+
+            <MudButton Color="Color.Error" Href="/inst/Courses">
+                <MudIcon Icon="@Icons.Material.Filled.Cancel" /> Cancel
+            </MudButton>
+        </EditForm>
+    }
+
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery]
+    public Guid Id { get; set; }
+
+    private Course? Course;
+    private List<Exam> Exams = new();
+    private List<Instructor> Instructors = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+
+        Course = await context.Courses.FirstOrDefaultAsync(c => c.Crs_Id == Id);
+        Exams = await context.Exams.ToListAsync();
+        Instructors = await context.Instructors.ToListAsync();
+
+        if (Course == null)
+        {
+            NavigationManager.NavigateTo("/notfound");
+        }
+    }
+
+    private async Task UpdateCourse()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Courses.Update(Course!);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/inst/Courses");
+    }
+}

@@ -1,0 +1,70 @@
+﻿@page "/inst/Courses"
+@using ExaminationSystem.Data
+@using ExaminationSystem.Models
+@using Microsoft.EntityFrameworkCore
+@using MudBlazor
+
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@implements IAsyncDisposable
+
+@attribute [Authorize(Roles = "Instructor")]
+
+<PageTitle>Courses</PageTitle>
+
+<MudPaper Class="pa-4">
+
+    <div class="d-flex align-items-center mb-4">
+        <MudText Typo="Typo.h5" class="flex-grow-1">Courses</MudText>
+        <MudButton Color="Color.Primary" Href="/inst/Courses/create">
+            <MudIcon Icon="@Icons.Material.Filled.Add" /> Create New
+        </MudButton>
+    </div>
+
+    @if (Courses is null)
+    {
+        <MudText><em>Loading...</em></MudText>
+    }
+    else
+    {
+        <MudTable Items="Courses" Bordered="true" Striped="true">
+            <HeaderContent>
+                <MudTh>Name</MudTh>
+                <MudTh>Description</MudTh>
+                <MudTh>Exam ID</MudTh>
+                <MudTh>Instructor ID</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Crs_Name</MudTd>
+                <MudTd>@context.Crs_Description</MudTd>
+                <MudTd>@context.Exam?.Title</MudTd>
+                <MudTd>@context.Instructor?.Ins_Name</MudTd>
+                <MudTd>
+                    <a href="/inst/Courses/details?id=@context.Crs_Id">Details</a> |
+                    <a href="/inst/Courses/edit?id=@context.Crs_Id">Edit</a> |
+                    <a href="/inst/Courses/delete?id=@context.Crs_Id">Delete</a>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+
+</MudPaper>
+
+@code {
+    private ApplicationDbContext context = default!;
+    private List<Course>? Courses;
+
+    protected override async Task OnInitializedAsync()
+    {
+        context = DbFactory.CreateDbContext();
+
+        Courses = await context.Courses
+            .Include(c => c.Instructor)
+            .Include(c => c.Exam)
+            .ToListAsync();
+
+        Courses = await context.Courses.ToListAsync();
+    }
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

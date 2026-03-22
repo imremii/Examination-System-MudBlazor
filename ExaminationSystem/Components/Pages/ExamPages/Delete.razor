@@ -1,0 +1,58 @@
+﻿@page "/inst/Exams/delete"
+@using ExaminationSystem.Models
+@using MudBlazor
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+@attribute [Authorize(Roles = "Instructor")]
+
+<MudPaper Class="pa-4">
+
+    @if (Exam is null)
+    {
+        <MudText><em>Loading...</em></MudText>
+    }
+    else
+    {
+        <div>
+            <MudText Typo="Typo.h6" Class="mb-3">
+                Are you sure you want to delete this exam?
+            </MudText>
+
+            <MudText Class="mb-4">
+                <b>@Exam.Title</b> - @Exam.Course?.Crs_Name
+            </MudText>
+
+            <MudButton Color="Color.Error" OnClick="DeleteExam">
+                <MudIcon Icon="@Icons.Material.Filled.Delete" /> Delete
+            </MudButton>
+
+            <MudButton Color="Color.Primary" Href="/inst/Exams">
+                <MudIcon Icon="@Icons.Material.Filled.Cancel" /> Cancel
+            </MudButton>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery] public Guid Id { get; set; }
+    private Exam? Exam;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Exam = await context.Exams.Include(e => e.Course).FirstOrDefaultAsync(e => e.Ex_Id == Id);
+    }
+
+    private async Task DeleteExam()
+    {
+        using var context = DbFactory.CreateDbContext();
+        var existing = await context.Exams.FindAsync(Id);
+        if (existing != null)
+        {
+            context.Exams.Remove(existing);
+            await context.SaveChangesAsync();
+        }
+        NavigationManager.NavigateTo("/inst/Exams");
+    }
+}

@@ -1,0 +1,169 @@
+﻿@page "/inst/Exams/{ExamId:guid}"
+@using ExaminationSystem.Models
+@using Microsoft.EntityFrameworkCore
+@using MudBlazor
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+@attribute [Authorize(Roles = "Instructor")]
+
+<PageTitle>Exam Page</PageTitle>
+
+<MudPaper Class="pa-4">
+    <MudText Typo="Typo.h5" Class="mb-4">Edit Exam Questions</MudText>
+
+    @if (Exam == null)
+    {
+        <MudText><em>Loading...</em></MudText>
+    }
+    else
+    {
+        @foreach (var question in Exam.Questions)
+        {
+            <QuestionComponent Question="question" OnRemove="@(() => RemoveQuestion(question))" />
+        }
+
+        <div class="d-flex gap-2 mt-3">
+            <MudButton Color="Color.Dark" OnClick="AddQuestion" StartIcon="@Icons.Material.Filled.Add">
+                Add Question
+            </MudButton>
+
+            <MudButton Color="Color.Primary" OnClick="SaveChanges" StartIcon="@Icons.Material.Filled.Save">
+                Save All
+            </MudButton>
+
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" Href="/inst/Exams">
+                Cancel
+            </MudButton>
+        </div>
+
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <MudText Color="Color.Error" Class="mt-2">@ErrorMessage</MudText>
+        }
+    }
+</MudPaper>
+
+@code {
+    [Parameter] public Guid ExamId { get; set; }
+
+    private Exam? Exam;
+    private string? ErrorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+        Exam = await context.Exams
+            .Include(e => e.Questions)
+                .ThenInclude(q => q.Answers)
+            .FirstOrDefaultAsync(e => e.Ex_Id == ExamId);
+    }
+
+    private void AddQuestion()
+    {
+        Exam!.Questions.Add(new Question { Q_Id = Guid.NewGuid(), ExamId = Exam.Ex_Id });
+    }
+
+    private void RemoveQuestion(Question question)
+    {
+        Exam!.Questions.Remove(question);
+    }
+
+    private async Task SaveChanges()
+    {
+        ErrorMessage = null;
+
+        foreach (var question in Exam!.Questions)
+        {
+            if (!question.Answers.Any())
+            {
+                ErrorMessage = $"Question '{question.Q_Text}' must have at least one answer.";
+                return;
+            }
+
+            if (!question.Answers.Any(a => a.IsCorrect))
+            {
+                ErrorMessage = $"Question '{question.Q_Text}' must have at least one correct answer.";
+                return;
+            }
+        }
+
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        var examInDb = await context.Exams
+            .Include(e => e.Questions)
+                .ThenInclude(q => q.Answers)
+            .FirstOrDefaultAsync(e => e.Ex_Id == Exam.Ex_Id);
+
+        if (examInDb == null)
+        {
+            ErrorMessage = "Exam not found.";
+            return;
+        }
+
+        // Remove deleted questions
+        var removedQuestions = examInDb.Questions
+            .Where(q => !Exam.Questions.Any(eq => eq.Q_Id == q.Q_Id))
+            .ToList();
+        foreach (var q in removedQuestions)
+            context.Questions.Remove(q);
+
+        foreach (var updatedQuestion in Exam.Questions)
+        {
+            var existingQuestion = examInDb.Questions.FirstOrDefault(q => q.Q_Id == updatedQuestion.Q_Id);
+            if (existingQuestion == null)
+            {
+                context.Questions.Add(new Question
+                {
+                    Q_Id = updatedQuestion.Q_Id,
+                    ExamId = Exam.Ex_Id,
+                    Q_Text = updatedQuestion.Q_Text,
+                    Point = updatedQuestion.Point,
+                    Answers = updatedQuestion.Answers.Select(a => new Answer
+                    {
+                        Ans_Id = a.Ans_Id,
+                        Ans_Text = a.Ans_Text,
+                        IsCorrect = a.IsCorrect,
+                        QuestionId = updatedQuestion.Q_Id
+                    }).ToList()
+                });
+            }
+            else
+            {
+                existingQuestion.Q_Text = updatedQuestion.Q_Text;
+                existingQuestion.Point = updatedQuestion.Point;
+
+                var removedAnswers = existingQuestion.Answers
+                    .Where(a => !updatedQuestion.Answers.Any(ua => ua.Ans_Id == a.Ans_Id))
+                    .ToList();
+                foreach (var ans in removedAnswers)
+                    context.Answers.Remove(ans);
+
+                foreach (var updatedAnswer in updatedQuestion.Answers)
+                {
+                    var existingAnswer = existingQuestion.Answers.FirstOrDefault(a => a.Ans_Id == updatedAnswer.Ans_Id);
+                    if (existingAnswer == null)
+                    {
+                        existingQuestion.Answers.Add(new Answer
+                        {
+                            Ans_Id = updatedAnswer.Ans_Id,
+                            QuestionId = existingQuestion.Q_Id,
+                            Ans_Text = updatedAnswer.Ans_Text,
+                            IsCorrect = updatedAnswer.IsCorrect
+                        });
+                    }
+                    else
+                    {
+                        existingAnswer.Ans_Text = updatedAnswer.Ans_Text;
+                        existingAnswer.IsCorrect = updatedAnswer.IsCorrect;
+                    }
+                }
+            }
+        }
+
+        context.Entry(examInDb).State = EntityState.Modified;
+
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/inst/Exams");
+    }
+}

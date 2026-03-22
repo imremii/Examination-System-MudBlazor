@@ -1,0 +1,19 @@
+﻿@using ExaminationSystem.Models
+
+@attribute [Authorize(Roles = "Instructor")]
+
+<MudPaper Class="pa-3 my-2" Elevation="1">
+    <MudTextField @bind-Value="Question.Q_Text" Label="Question" Variant="Variant.Outlined" Class="mb-2" Placeholder="Question Text" FullWidth="true" />
+    <MudNumericField @bind-Value="Question.Point" Label="Points" Variant="Variant.Outlined" Class="mb-2" Placeholder="Points" FullWidth="true" />
+
+    <AnswerList Answers="Question.Answers" />
+
+    <MudButton Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Delete" OnClick="OnRemove">
+        Remove Question
+    </MudButton>
+</MudPaper>
+
+@code {
+    [Parameter] public Question Question { get; set; } = default!;
+    [Parameter] public EventCallback OnRemove { get; set; }
+}

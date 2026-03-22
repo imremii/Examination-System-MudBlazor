@@ -1,0 +1,89 @@
+﻿@page "/inst/Exams/create"
+@using ExaminationSystem.Models
+@using MudBlazor
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+@attribute [Authorize(Roles = "Instructor")]
+
+<PageTitle>Create Exam</PageTitle>
+
+<MudPaper Class="pa-4">
+
+    <MudText Typo="Typo.h5" Class="mb-4">Create Exam</MudText>
+
+    <EditForm Model="Exam" OnValidSubmit="AddExam">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <MudTextField Label="Title" @bind-Value="Exam.Title" Class="mb-3" />
+        <ValidationMessage For="() => Exam.Title" />
+
+        <MudDatePicker Label="Date" @bind-Value="Exam.Date" Class="mb-3" />
+        <ValidationMessage For="() => Exam.Date" />
+
+        <MudTextField Label="Duration (hh:mm:ss)" @bind-Value="durationString" Class="mb-3" />
+        <ValidationMessage For="@(() => Exam.Duration)" />
+
+        <MudNumericField T="int" Label="Full Mark" @bind-Value="Exam.Mark" Class="mb-3" />
+        <ValidationMessage For="() => Exam.Mark" />
+
+        <MudSelect T="Guid" Label="Course" @bind-Value="Exam.CourseId" Class="mb-3">
+            @foreach (var course in Courses)
+            {
+                <MudSelectItem T="Guid" Value="@course.Crs_Id">
+                    @course.Crs_Name
+                </MudSelectItem>
+            }
+        </MudSelect>
+        <ValidationMessage For="() => Exam.CourseId" />
+
+        <MudButton Color="Color.Primary" ButtonType="ButtonType.Submit">
+            <MudIcon Icon="@Icons.Material.Filled.Add" /> Create
+        </MudButton>
+
+        <MudButton Color="Color.Error" Href="/inst/Exams">
+            <MudIcon Icon="@Icons.Material.Filled.Cancel" /> Cancel
+        </MudButton>
+    </EditForm>
+</MudPaper>
+
+@code {
+    private Exam Exam = new();
+    private List<Course> Courses = new();
+
+    private string durationString
+    {
+        get => Exam.Duration.ToString();
+        set
+        {
+            if (TimeSpan.TryParse(value, out var result))
+            {
+                Exam.Duration = result;
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Courses = await context.Courses.ToListAsync();
+    }
+
+    private async Task AddExam()
+    {
+        using var context = DbFactory.CreateDbContext();
+
+        context.Exams.Add(Exam);
+        await context.SaveChangesAsync();
+
+        var course = await context.Courses.FindAsync(Exam.CourseId);
+        if (course is not null)
+        {
+            course.ExamId = Exam.Ex_Id;
+            await context.SaveChangesAsync();
+        }
+
+        NavigationManager.NavigateTo("/inst/Exams");
+    }
+}

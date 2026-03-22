@@ -1,0 +1,68 @@
+﻿@page "/inst/Courses/details"
+@using System.Security.Claims
+@using MudBlazor
+
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthProvider
+
+@attribute [Authorize]
+
+<PageTitle>Course Details</PageTitle>
+
+<MudPaper Class="pa-4">
+
+    @if (Course is null)
+    {
+        <MudText><em>Loading...</em></MudText>
+    }
+    else
+    {
+        <MudText Typo="Typo.h5" Class="mb-4">Course Details</MudText>
+
+        <MudText><b>Name:</b> @Course.Crs_Name</MudText>
+        <MudText><b>Description:</b> @Course.Crs_Description</MudText>
+        <MudText><b>Exam:</b> @Course.Exam?.Title</MudText>
+        <MudText><b>Instructor:</b> @Course.Instructor?.Ins_Name</MudText>
+
+        @if (@userRole == "Instructor")
+        {
+            <MudButton Color="Color.Primary" Href="/inst/Courses">
+                <MudIcon Icon="@Icons.Material.Filled.ArrowBack" /> Back
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Color="Color.Primary" Href="/student/Courses">
+                <MudIcon Icon="@Icons.Material.Filled.ArrowBack" /> Back
+            </MudButton>
+        }
+    }
+
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery]
+    public Guid Id { get; set; }
+
+    private string? userId;
+    private string? userRole;
+
+    private Course? Course;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        userRole = user.FindFirst(ClaimTypes.Role)?.Value;
+
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        Course = await context.Courses
+            .Include(c => c.Exam)
+            .Include(c => c.Instructor)
+            .FirstOrDefaultAsync(c => c.Crs_Id == Id);
+    }
+}

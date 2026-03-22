@@ -1,0 +1,30 @@
+﻿@using ExaminationSystem.Models
+
+@attribute [Authorize(Roles = "Instructor")]
+
+<MudText Typo="Typo.subtitle2" Class="mb-2">Answers</MudText>
+
+@foreach (var answer in Answers)
+{
+    <MudPaper Class="d-flex align-items-center gap-2 mb-2 pa-2" Elevation="0" @key="answer.Ans_Id">
+        <MudTextField @bind-Value="answer.Ans_Text" Placeholder="Answer Text" Variant="Variant.Outlined" FullWidth="true" />
+
+        <MudCheckBox T="bool" Color="Color.Primary" Label="Correct" Value="answer.IsCorrect" ValueChanged="@((bool val) => { answer.IsCorrect = val; StateHasChanged(); })" />
+
+        <MudButton Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Delete" OnClick="@(() => RemoveAnswer(answer))" />
+    </MudPaper>
+}
+
+@if (Answers.Count < 4)
+{
+    <MudButton Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddAnswer">
+        Add Answer
+    </MudButton>
+}
+
+@code {
+    [Parameter] public ICollection<Answer> Answers { get; set; } = new List<Answer>();
+
+    private void AddAnswer() => Answers.Add(new Answer { Ans_Id = Guid.NewGuid(), IsCorrect = false, Ans_Text = "" });
+    private void RemoveAnswer(Answer answer) => Answers.Remove(answer);
+}

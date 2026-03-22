@@ -1,0 +1,42 @@
+﻿@page "/inst/Exams/details"
+@using ExaminationSystem.Models
+@using MudBlazor
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+@attribute [Authorize]
+
+<MudPaper Class="pa-4">
+
+    @if (Exam is null)
+    {
+        <MudText><em>Loading...</em></MudText>
+    }
+    else
+    {
+        <div>
+            <MudText Typo="Typo.h5" Class="mb-4">Exam Details</MudText>
+
+            <MudText><b>Title:</b> @Exam.Title</MudText>
+            <MudText><b>Date:</b> @Exam.Date.ToShortDateString()</MudText>
+            <MudText><b>Duration:</b> @Exam.Duration</MudText>
+            <MudText><b>Full Mark:</b> @Exam.Mark</MudText>
+            <MudText><b>Course:</b> @Exam.Course?.Crs_Name</MudText>
+
+            <MudButton Color="Color.Primary" Href="/inst/Exams">
+                <MudIcon Icon="@Icons.Material.Filled.ArrowBack" /> Back
+            </MudButton>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery] public Guid Id { get; set; }
+    private Exam? Exam;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Exam = await context.Exams.Include(e => e.Course).FirstOrDefaultAsync(e => e.Ex_Id == Id);
+    }
+}

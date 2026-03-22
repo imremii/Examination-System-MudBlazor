@@ -1,0 +1,64 @@
+﻿@page "/inst/Courses/create"
+@using ExaminationSystem.Models
+@using MudBlazor
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+@attribute [Authorize(Roles = "Instructor")]
+
+<PageTitle>Create Course</PageTitle>
+
+<MudPaper Class="pa-4">
+
+    <MudText Typo="Typo.h5" Class="mb-4">Create Course</MudText>
+
+    <EditForm Model="Course" OnValidSubmit="AddCourse">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <MudTextField Label="Name" @bind-Value="Course.Crs_Name" Class="mb-3" />
+        <ValidationMessage For="() => Course.Crs_Name" />
+
+        <MudTextField Label="Description" @bind-Value="Course.Crs_Description" Class="mb-3" />
+        <ValidationMessage For="() => Course.Crs_Description" />
+
+        <MudSelect T="Guid" Label="Instructor" @bind-Value="Course.InstructorId" Class="mb-3">
+            @foreach (var instructor in Instructors)
+            {
+                <MudSelectItem T="Guid" Value="@instructor.Ins_Id">@instructor.Ins_Name</MudSelectItem>
+            }
+        </MudSelect>
+        <ValidationMessage For="() => Course.InstructorId" />
+
+        <MudButton Color="Color.Primary" ButtonType="ButtonType.Submit">
+            <MudIcon Icon="@Icons.Material.Filled.Add" /> Create
+        </MudButton>
+
+        <MudButton Color="Color.Error" Href="/inst/Courses">
+            <MudIcon Icon="@Icons.Material.Filled.Cancel" /> Cancel
+        </MudButton>
+    </EditForm>
+
+</MudPaper>
+
+@code {
+    private Course Course = new();
+
+    private List<Exam> Exams = new();
+    private List<Instructor> Instructors = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Exams = await context.Exams.ToListAsync();
+        Instructors = await context.Instructors.ToListAsync();
+    }
+
+    private async Task AddCourse()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Courses.Add(Course);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/inst/Courses");
+    }
+}

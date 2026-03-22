@@ -1,0 +1,179 @@
+﻿@page "/Account/Register"
+
+@using System.ComponentModel.DataAnnotations
+@using System.Text
+@using System.Text.Encodings.Web
+@using ExaminationSystem.Models
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.WebUtilities
+@using ExaminationSystem.Data
+@using Microsoft.EntityFrameworkCore
+@using MudBlazor
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IUserStore<ApplicationUser> UserStore
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IEmailSender<ApplicationUser> EmailSender
+@inject ILogger<Register> Logger
+@inject NavigationManager NavigationManager
+@inject IdentityRedirectManager RedirectManager
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+<PageTitle>Register</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Register</MudText>
+<br />
+<MudText>Create a new account.</MudText>
+<br />
+
+<MudGrid>
+    <MudItem md="6" xs="12">
+        <StatusMessage Message="@Message" />
+        <EditForm Model="Input" method="post" OnValidSubmit="RegisterUser" FormName="register">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert" />
+
+            <MudGrid>
+                <MudItem xs="12">
+                    <MudStaticTextField For="@(() => Input.FullName)"
+                                        @bind-Value="Input.FullName"
+                                        Label="Full Name"
+                                        Placeholder="e.g. Sam Smith"
+                                        UserAttributes='@(new() { { "autocomplete", "name" }, { "aria-required", "true" } })' />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudStaticTextField For="@(() => Input.Email)"
+                                        @bind-Value="Input.Email"
+                                        Label="Email"
+                                        Placeholder="name@example.com"
+                                        UserAttributes='@(new() { { "autocomplete", "username" }, { "aria-required", "true" } })' />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudStaticTextField For="@(() => Input.Password)"
+                                        @bind-Value="Input.Password"
+                                        Label="Password"
+                                        InputType="InputType.Password"
+                                        Placeholder="password"
+                                        UserAttributes='@(new() { { "autocomplete", "new-password" }, { "aria-required", "true" } })' />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudStaticTextField For="@(() => Input.ConfirmPassword)"
+                                        @bind-Value="Input.ConfirmPassword"
+                                        Label="Confirm Password"
+                                        InputType="InputType.Password"
+                                        Placeholder="password"
+                                        UserAttributes='@(new() { { "autocomplete", "new-password" }, { "aria-required", "true" } })' />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudStaticButton Variant="Variant.Filled"
+                                     Color="Color.Primary"
+                                     FullWidth="true"
+                                     FormAction="FormAction.Submit">
+                        Register
+                    </MudStaticButton>
+                </MudItem>
+            </MudGrid>
+        </EditForm>
+    </MudItem>
+</MudGrid>
+
+<MudText Class="mt-4">
+    Already have an account? <MudLink Href="@(NavigationManager.GetUriWithQueryParameters("Account/Login", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">Login</MudLink>
+</MudText>
+
+@code {
+    private IEnumerable<IdentityError>? identityErrors;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = new();
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    private string? Message => identityErrors is null ? null : $"Error: {string.Join(", ", identityErrors.Select(error => error.Description))}";
+
+    public async Task RegisterUser(EditContext editContext)
+    {
+        var user = CreateUser();
+
+        await UserStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
+        var emailStore = GetEmailStore();
+        await emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
+        var result = await UserManager.CreateAsync(user, Input.Password);
+
+        if (!result.Succeeded)
+        {
+            identityErrors = result.Errors;
+            return;
+        }
+
+        Logger.LogInformation("User created a new account with password.");
+
+        // Auto-confirm email so user can log in immediately
+        var confirmToken = await UserManager.GenerateEmailConfirmationTokenAsync(user);
+        await UserManager.ConfirmEmailAsync(user, confirmToken);
+
+        using var db = await DbFactory.CreateDbContextAsync();
+
+        var student = new Student
+        {
+            ApplicationUserId = user.Id,
+            Std_Name = Input.FullName
+        };
+
+        db.Students.Add(student);
+        await db.SaveChangesAsync();
+
+        await UserManager.AddToRoleAsync(user, "Student");
+
+        await SignInManager.SignInAsync(user, isPersistent: false);
+        RedirectManager.RedirectTo(ReturnUrl);
+    }
+
+    private ApplicationUser CreateUser()
+    {
+        try
+        {
+            return Activator.CreateInstance<ApplicationUser>();
+        }
+        catch
+        {
+            throw new InvalidOperationException($"Can't create an instance of '{nameof(ApplicationUser)}'. " +
+                $"Ensure that '{nameof(ApplicationUser)}' is not an abstract class and has a parameterless constructor.");
+        }
+    }
+
+    private IUserEmailStore<ApplicationUser> GetEmailStore()
+    {
+        if (!UserManager.SupportsUserEmail)
+        {
+            throw new NotSupportedException("The default UI requires a user store with email support.");
+        }
+        return (IUserEmailStore<ApplicationUser>)UserStore;
+    }
+
+    private sealed class InputModel
+    {
+        [Required]
+        [DataType(DataType.Text)]
+        [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+        [Display(Name = "Full Name")]
+        public string FullName { get; set; } = "";
+
+        [Required]
+        [EmailAddress]
+        [Display(Name = "Email")]
+        public string Email { get; set; } = "";
+
+        [Required]
+        [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+        [DataType(DataType.Password)]
+        [Display(Name = "Password")]
+        public string Password { get; set; } = "";
+
+        [DataType(DataType.Password)]
+        [Display(Name = "Confirm password")]
+        [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}

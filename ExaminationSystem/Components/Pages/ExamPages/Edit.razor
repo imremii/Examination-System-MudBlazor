@@ -1,0 +1,106 @@
+﻿@page "/inst/Exams/edit"
+@using ExaminationSystem.Models
+@using MudBlazor
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+@attribute [Authorize(Roles = "Instructor")]
+
+<PageTitle>Edit Exam</PageTitle>
+
+
+<MudPaper Class="pa-4">
+
+    <div class="d-flex align-items-center mb-4">
+        <MudText Typo="Typo.h5" class="flex-grow-1">Edit Exam</MudText>
+    </div>
+
+    @if (Exam is null)
+    {
+        <MudText><em>Loading...</em></MudText>
+    }
+    else
+    {
+        <EditForm Model="Exam" OnValidSubmit="UpdateExam">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <input type="hidden" value="@Exam.Ex_Id" />
+
+            <MudTextField Label="Title" @bind-Value="Exam.Title" Class="mb-3" />
+
+            <MudDatePicker Label="Date" @bind-Value="Exam.Date" Class="mb-3" />
+
+            <MudTextField Label="Duration (HH:MM)" @bind-Value="DurationString" Class="mb-3" />
+
+            <MudNumericField T="int" Label="Full Mark" @bind-Value="Exam.Mark" Class="mb-3" />
+
+            <QuestionList Questions="Exam.Questions" />
+
+            <MudButton Color="Color.Primary" ButtonType="ButtonType.Submit">
+                <MudIcon Icon="@Icons.Material.Filled.Save" /> Save
+            </MudButton>
+
+            <MudButton Color="Color.Error" Href="/inst/Exams">
+                <MudIcon Icon="@Icons.Material.Filled.Cancel" /> Cancel
+            </MudButton>
+        </EditForm>
+    }
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery]
+    public Guid Id { get; set; }
+
+    private Exam? Exam;
+    private string DurationString = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Exam = await context.Exams
+            .Include(e => e.Questions)
+            .ThenInclude(q => q.Answers)
+            .FirstOrDefaultAsync(e => e.Ex_Id == Id);
+
+        if (Exam == null)
+        {
+            NavigationManager.NavigateTo("/notfound");
+            return;
+        }
+
+        DurationString = Exam.Duration.ToString(@"hh\:mm");
+    }
+
+    private async Task UpdateExam()
+    {
+        if (TimeSpan.TryParse(DurationString, out var duration))
+            Exam!.Duration = duration;
+
+        using var context = DbFactory.CreateDbContext();
+
+        var examToUpdate = await context.Exams
+            .Include(e => e.Questions)
+            .FirstOrDefaultAsync(e => e.Ex_Id == Exam!.Ex_Id);
+
+        if (examToUpdate != null)
+        {
+            examToUpdate.Title = Exam.Title;
+            examToUpdate.Date = Exam.Date;
+            examToUpdate.Duration = Exam.Duration;
+            examToUpdate.Mark = Exam.Mark;
+            examToUpdate.CourseId = Exam.CourseId;
+
+            await context.SaveChangesAsync();
+        }
+
+        var course = await context.Courses.FindAsync(Exam.CourseId);
+        if (course != null)
+        {
+            course.ExamId = Exam.Ex_Id;
+            await context.SaveChangesAsync();
+        }
+
+        NavigationManager.NavigateTo("/inst/Exams");
+    }
+}

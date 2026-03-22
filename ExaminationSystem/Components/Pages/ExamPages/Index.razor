@@ -1,0 +1,60 @@
+﻿@page "/inst/Exams"
+@using ExaminationSystem.Models
+@using Microsoft.EntityFrameworkCore
+@using MudBlazor
+@using static MudBlazor.Icons.Material
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+@attribute [Authorize(Roles = "Instructor")]
+
+<PageTitle>Exams</PageTitle>
+
+<MudPaper Class="pa-4">
+    <div class="d-flex align-items-center mb-4">
+        <MudText Typo="Typo.h5" class="flex-grow-1">Exams</MudText>
+        <MudButton Icon="Icon.Material.Filled" Color="Color.Primary" Href="/inst/Exams/create">
+            <MudIcon Icon="@Icons.Material.Filled.Add" /> Create New
+        </MudButton>
+    </div>
+
+    @if (Exams == null)
+    {
+        <MudText><em>Loading...</em></MudText>
+    }
+    else
+    {
+        <MudTable Items="Exams" Bordered="true" Striped="true">
+            <HeaderContent>
+                <MudTh>Title</MudTh>
+                <MudTh>Date</MudTh>
+                <MudTh>Duration</MudTh>
+                <MudTh>Full Mark</MudTh>
+                <MudTh>Course</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Title</MudTd>
+                <MudTd>@context.Date.ToShortDateString()</MudTd>
+                <MudTd>@context.Duration</MudTd>
+                <MudTd>@context.Mark</MudTd>
+                <MudTd>@context.Course?.Crs_Name</MudTd>
+                <MudTd>
+                    <a href="/inst/Exams/details?id=@context.Ex_Id">Details</a> |
+                    <a href="/inst/Exams/edit?id=@context.Ex_Id">Edit</a> |
+                    <a href="/inst/Exams/delete?id=@context.Ex_Id">Delete</a> |
+                    <a href="/inst/Exams/@context.Ex_Id">Exam Page</a>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudPaper>
+
+@code {
+    private List<Exam>? Exams;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Exams = await context.Exams.Include(e => e.Course).ToListAsync();
+    }
+}
